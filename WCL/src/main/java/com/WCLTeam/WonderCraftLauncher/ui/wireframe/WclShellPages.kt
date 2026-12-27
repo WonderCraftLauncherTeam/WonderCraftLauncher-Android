@@ -53,6 +53,9 @@ object WclShellPages {
     const val PREFS_LAUNCHER = "launcher"
     private const val LOG_TAIL = 512 * 1024L
 
+    /** 开发团队的爱发电赞助主页。 */
+    const val SPONSOR_URL = "https://afdian.com/a/mcWCL"
+
     interface Host {
         val ctx: android.app.Activity
         val uiScope: CoroutineScope
@@ -239,6 +242,10 @@ object WclShellPages {
                 setPadding(host.dp(4), host.dp(8), host.dp(4), host.dp(8))
             },
         )
+        addDivider(host, about)
+        addActionRow(host, about, "赞助开发者", "通过爱发电支持本项目的持续开发") {
+            com.WCLTeam.WonderCraftLauncher.util.WclIntents.openLink(host.ctx, SPONSOR_URL)
+        }
         addDivider(host, about)
         addActionRow(host, about, "开源许可", "本软件与所用第三方组件") {
             showTextAsset(host, "开源许可", "legal/licenses.txt")

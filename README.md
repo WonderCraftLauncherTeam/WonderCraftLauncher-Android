@@ -6,6 +6,35 @@ Wonder Craft Launcher（简称 WCL）由 WonderCraftLauncher Team 开发，集�
 
 > WCL 与 Mojang Studios、Microsoft 无任何隶属关系。Minecraft 是 Mojang Studios 的商标。请支持正版。
 
+## 界面预览
+
+以下均为 Android 模拟器上的真实截图。
+
+| 启动页 | 下载页 |
+| :---: | :---: |
+| ![启动页](docs/images/home.jpg) | ![下载页](docs/images/download.jpg) |
+| 显示当前账户与将要启动的版本，一键启动游戏 | 正式版、快照版、愚人节版、远古版，并提供 Mod、整合包、资源包、光影包入口 |
+
+| 安装选项 | 版本选择 |
+| :---: | :---: |
+| ![安装选项](docs/images/install.jpg) | ![版本选择](docs/images/version-select.jpg) |
+| 安装时可同时选择 Fabric、Forge、NeoForge、OptiFine | 已安装版本一览，可设为当前版本或删除 |
+
+| 版本设置 | 设置 |
+| :---: | :---: |
+| ![版本设置](docs/images/version-settings.jpg) | ![设置](docs/images/settings.jpg) |
+| 每个版本拥有独立设置页，可修改 Fabric Loader | 语言、下载源、游戏与高级启动参数 |
+
+| 游戏主菜单 | 游戏内触屏操作 |
+| :---: | :---: |
+| ![游戏主菜单](docs/images/game-menu.jpg) | ![游戏内触屏操作](docs/images/game-world.jpg) |
+| Minecraft 1.21.1 在 WCL 中运行 | 虚拟摇杆、视角滑动，以及跳、潜行、攻击、使用等按键 |
+
+| 关于 |
+| :---: |
+| ![关于](docs/images/about.jpg) |
+| 版本号、赞助入口、开源许可与 GPL-3.0 全文 |
+
 ## 功能
 
 ### 下载与安装
@@ -30,6 +59,11 @@ Wonder Craft Launcher（简称 WCL）由 WonderCraftLauncher Team 开发，集�
 - 内存、分辨率缩放与自定义 JVM 参数。
 - 首次启动可自动将游戏语言设为简体中文。
 - 崩溃时生成报告，并支持一键导出日志（登录令牌会被抹除）。
+
+### 设置与工具
+- 设置页：语言、启动器名称、下载源、录音权限（语音类 Mod 需要）、默认内存、Java 版本、渲染器、自动进入服务器、高级启动参数。
+- 工具：打开游戏目录、导出日志、清除缓存（不影响版本与存档）。
+- 内置用户协议、隐私政策、开源许可与 GPL-3.0 全文。
 
 ### 触屏操控
 - 虚拟摇杆、视角滑动、跳跃、潜行、攻击、使用、背包等按键。

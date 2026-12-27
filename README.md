@@ -4,7 +4,7 @@
 
 Wonder Craft Launcher（简称 WCL）由 WonderCraftLauncher Team 开发，集版本下载、加载器安装、Mod 管理与触屏操控于一体。当前为 **Beta 路线**，版本号形如 `b1.0.0`。
 
-> 本仓库为私有库。WCL 与 Mojang Studios、Microsoft 无任何隶属关系。Minecraft 是 Mojang Studios 的商标。请支持正版。
+> WCL 与 Mojang Studios、Microsoft 无任何隶属关系。Minecraft 是 Mojang Studios 的商标。请支持正版。
 
 ## 功能
 

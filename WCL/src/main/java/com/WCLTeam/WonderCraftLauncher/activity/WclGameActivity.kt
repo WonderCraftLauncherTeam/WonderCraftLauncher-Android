@@ -173,6 +173,10 @@ class WclGameActivity : AppCompatActivity(), TextureView.SurfaceTextureListener,
                 if (pressed && typed >= 32) CallbackBridge.sendChar(typed.toChar())
                 return true
             }
+        } else if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            // 游戏未运行（准备中、启动失败或虚拟机已退出）时，Esc 与返回键作用一致，避免界面无响应。
+            if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
+            return true
         }
         return super.dispatchKeyEvent(event)
     }

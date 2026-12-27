@@ -1,0 +1,21 @@
+Wonder Craft Launcher（WCL）
+采用 GNU GPL v3 许可。
+
+本应用包含或使用的第三方组件，按各自原许可证提供：
+
+· SDL（zlib）— 经 ZalithLauncher2（GPL-3.0）适配
+· LWJGL（BSD-3-Clause）
+· OpenAL Soft（LGPL-2.0）
+· gl4es（MIT）
+· MobileGlues（LGPL-2.1）
+· Mesa / Zink（MIT）
+· SPIRV-Cross（Apache-2.0）
+· SimpleFPEWrapper
+· JNA（LGPL-2.1 / Apache-2.0）
+· Caciocavallo（GPL-2.0 with Classpath Exception）
+· OpenJDK 运行时（GPL-2.0 with Classpath Exception）
+· authlib-injector（AGPL-3.0，使用时下载）
+
+原生执行桥的来源与修改记录见源码中的 WCL/src/main/jni/NOTICE。
+
+Minecraft 是 Mojang AB 的商标。本应用不是 Mojang 或 Microsoft 的官方产品，也不附带游戏文件。

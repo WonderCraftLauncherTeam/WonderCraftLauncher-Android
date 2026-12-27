@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 用户可见名称统一为 WCL，文案中不得出现上游名称 -->
+    <string name="app_name" translatable="false">Wonder Craft Launcher</string>
+    <string name="about_launcher" translatable="false">Wonder Craft Launcher</string>
+    <string name="splash_title">Welcome to Wonder Craft Launcher</string>
+    <string name="app_version" translatable="false">a1.0.0</string>
+    <string name="about_desc">Wonder Craft Launcher %1$s</string>
+    <string name="legal_eula">用户协议</string>
+    <string name="legal_privacy">隐私政策</string>
+    <string name="legal_load_failed">无法读取法律文档</string>
+    <string name="legal_document_dir" translatable="false">zh</string>
+    <string name="settings_download_netdisk">网盘</string>
+    <string name="message_install_plugin">下载渲染器插件</string>
+    <string name="settings_launcher_mod_cache_cleared">模组缓存记录已清理</string>
+    <string name="vulkan_check_running">正在检查 Vulkan…</string>
+    <string name="settings_launcher_language_system">跟随系统</string>
+    <string name="settings_launcher_language_english">English</string>
+    <string name="settings_launcher_language_simplified_chinese">简体中文</string>
+    <string name="settings_launcher_language_russian">Русский</string>
+    <string name="settings_launcher_language_brazilian_portuguese">Português (Brasil)</string>
+    <string name="settings_launcher_language_persian">فارسی</string>
+    <string name="settings_launcher_language_ukrainian">Українська</string>
+    <string name="settings_launcher_language_german">Deutsch</string>
+    <string name="settings_launcher_language_traditional_chinese_hk">繁體中文（香港）</string>
+    <string name="settings_launcher_language_japanese">日本語</string>
+    <string name="settings_launcher_language_turkish">Türkçe</string>
+    <string name="settings_launcher_language_traditional_chinese_tw">繁體中文（台灣）</string>
+    <string name="download_source_default">自动</string>
+    <string name="download_source_official">官方</string>
+    <string name="download_source_mirror">镜像</string>
+</resources>

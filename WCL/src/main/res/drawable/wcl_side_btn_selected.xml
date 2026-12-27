@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 右栏选中态：白底加黑框（与目标图中的下载按钮一致） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/wireframe_side_btn_white" />
+    <corners android:radius="14dp" />
+    <stroke android:width="2.5dp" android:color="@color/wireframe_border_black" />
+</shape>

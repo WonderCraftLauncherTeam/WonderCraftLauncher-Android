@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- WCL 启动后页面（日志框 / 加载提示 / 菜单球）采用黄白配色自绘，非 ZL2 素材 -->
+    <color name="wcl_game_chrome_yellow">#FFCAA55E</color>
+    <color name="wcl_game_chrome_yellow_dark">#FFB8924A</color>
+    <color name="wcl_game_panel_bg">#F2FFFFFF</color>
+    <color name="wcl_game_panel_stroke">#FF1A1A1A</color>
+    <color name="wcl_game_text_black">#FF111111</color>
+    <color name="wcl_game_text_gray">#FF555555</color>
+    <color name="wcl_game_btn_bg">#FFFFF8E8</color>
+</resources>

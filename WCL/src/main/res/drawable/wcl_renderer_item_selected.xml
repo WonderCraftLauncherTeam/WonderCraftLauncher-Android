@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 渲染器列表行选中态：浅色底加左侧指示条 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#1A111111" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item
+        android:width="3dp"
+        android:gravity="start|center_vertical"
+        android:top="6dp"
+        android:bottom="6dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF111111" />
+            <corners android:radius="1.5dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,38 @@
+WCL 执行桥原生代码说明
+====================
+
+来源
+----
+本目录下的原生源码迁自 Fold Craft Launcher（FCL）备份提交
+7edd337b5622f660e410c57855d9b72e481fe794 中的 FCL/src/main/jni，
+仅用于 WCL 自有执行路径（由 WCL 模块 CMake 编译，不 include :FCL 模块，
+也不恢复已删除的上游 UI/业务 Java 源码）。其中输入、EGL 等部分经由上游
+沿袭自 PojavLauncher / Amethyst-Android。
+
+2026-12-13 的修改
+-----------------
+- 重新实现原 FCL 桥接层：wcl/（日志管道、进程控制、动态链接、AWT 桥），
+  以及 Java 侧 com/WCLTeam/WonderCraftLauncher/engine/。
+- 其余原生文件只做了改名、清理无用代码等调整，实现仍为上游代码。
+
+重写时参考了原实现并沿用其 JNI 接口约定，并非净室重写，
+因此 wcl/ 与 engine/ 仍按上游衍生代码对待。
+
+许可
+----
+Fold Craft Launcher 及其衍生代码遵循 GNU General Public License v3.0。
+本仓库根目录 LICENSE 仍为 GPL-3.0，本迁入保持该许可。
+各源文件中原有的作者署名予以保留。
+
+子目录 androidnsbypass/ 另附其原有 LICENSE 与 LICENSE-BSD-2-Clause，请一并保留。
+
+SDL 支持（2026-12-13 加入）
+- WCL/src/main/java/org/libsdl/app/ 下除 SdlImeController.java 外，来自 SDL 的 android-project
+  （zlib 许可，https://github.com/libsdl-org/SDL），经 ZalithLauncher2（GPL-3.0，
+  https://github.com/ZalithLauncher/ZalithLauncher2）适配，WCL 为对齐 SDL 3.4.12 又做了修改。
+- SdlImeController.java、game/sdl/ 下的类为 WCL 编写，接口参照 ZalithLauncher2。
+
+渲染器库（2026-12-13 更换）
+- third_party/libs/MobileGlues-release.aar 换为 ZalithLauncher2 仓库所带的较新构建
+  （MobileGlues 2.0.1·Dev1，LGPL-2.1，https://github.com/MobileGL-Dev/MobileGlues），
+  旧版无法编译 MC 26.4 的地形着色器。

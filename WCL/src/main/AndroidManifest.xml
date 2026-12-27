@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 块 4：官方版安装需要联网，并写入 /storage/emulated/0/WCL。
+         清理上游内容后，WCL 清单缺少这些声明；此处仅补充安装所需权限，不引入上游其它权限。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <!-- 内置 JVM 与渲染器不支持带标签的堆指针（地址高位为 0xb4…），需将其关闭 -->
+    <application
+        android:allowNativeHeapPointerTagging="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="Wonder Craft Launcher"
+        android:theme="@style/Theme.WireframePreview"
+        android:requestLegacyExternalStorage="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <activity
+            android:name=".activity.WireframePreviewActivity"
+            android:exported="true"
+            android:label="Wonder Craft Launcher"
+            android:theme="@style/Theme.WireframePreview"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
+            android:screenOrientation="sensorLandscape"
+            android:process=":shell">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 默认进程接收启动包；请勿添加 android:process=":shell"。 -->
+        <activity
+            android:name=".activity.WclGameActivity"
+            android:exported="false"
+            android:label="Wonder Craft Launcher"
+            android:theme="@style/Theme.WireframePreview"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
+            android:screenOrientation="sensorLandscape">
+        </activity>
+        <!-- 用于运行 Forge / NeoForge 安装器；JVM 退出会终止所在进程，因此使用独立进程。 -->
+        <service
+            android:name=".game.WclInstallerService"
+            android:exported="false"
+            android:process=":installer" />
+    </application>
+</manifest>

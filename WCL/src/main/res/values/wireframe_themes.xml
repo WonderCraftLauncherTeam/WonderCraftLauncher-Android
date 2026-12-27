@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- M1b：严格对齐目标主界面的黄白分区（见 refs/ui/wcl-main-ui-target-1.png） -->
+    <color name="wireframe_window_bg">#FFCAA55E</color>
+    <color name="wireframe_chrome_yellow">#FFCAA55E</color>
+    <color name="wireframe_chrome_yellow_dark">#FFB8924A</color>
+    <color name="wireframe_border_black">#FF1A1A1A</color>
+    <color name="wireframe_side_btn_white">#FFFFFFFF</color>
+    <color name="wireframe_user_card_bg">#F2FFFFFF</color>
+    <color name="wireframe_user_card_stroke">#FF7EB6FF</color>
+    <color name="wireframe_text_black">#FF111111</color>
+    <color name="wireframe_text_gray">#FF888888</color>
+    <color name="wireframe_play_green">#FF2EAE3E</color>
+    <!-- 兼容旧版 drawable 引用 -->
+    <color name="wireframe_bright_yellow">#FFCAA55E</color>
+    <color name="wireframe_pale_yellow">#FFE8C97A</color>
+    <color name="wireframe_soft_yellow">#FFF5E6C0</color>
+    <color name="wireframe_gold_text">#FF111111</color>
+    <color name="wireframe_panel_divider">#FFB0B0B0</color>
+    <color name="wireframe_menu_selected">#FF111111</color>
+    <color name="wireframe_menu_normal">#FF666666</color>
+    <color name="wireframe_dl_section">#FF555555</color>
+    <color name="wireframe_dl_subtext">#FF666666</color>
+
+    <!-- 直接启动的对话框需继承自 AppCompat 主题；保留黄白自绘样式，parent 必须为 Theme.AppCompat.Light.NoActionBar。 -->
+    <style name="Theme.WireframePreview" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/wireframe_chrome_yellow</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@color/wireframe_chrome_yellow</item>
+        <item name="android:navigationBarColor">@color/wireframe_chrome_yellow</item>
+        <item name="android:windowDisablePreview">false</item>
+        <item name="colorPrimary">@color/wireframe_chrome_yellow</item>
+        <item name="colorPrimaryVariant">@color/wireframe_chrome_yellow_dark</item>
+        <item name="colorOnPrimary">@color/wireframe_text_black</item>
+        <item name="colorSecondary">@color/wireframe_chrome_yellow</item>
+        <item name="colorOnSecondary">@color/wireframe_text_black</item>
+        <item name="alertDialogTheme">@style/Theme.WclAlertDialog</item>
+    </style>
+
+    <!-- 所有 AlertDialog 共用：弹出与收起均带缩放及淡入淡出效果 -->
+    <style name="Theme.WclAlertDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/Animation.WclDialog</item>
+    </style>
+    <style name="Animation.WclDialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/wcl_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/wcl_dialog_exit</item>
+    </style>
+</resources>

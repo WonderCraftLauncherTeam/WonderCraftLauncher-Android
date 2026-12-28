@@ -2,6 +2,8 @@ package com.WCLTeam.WonderCraftLauncher.ui.wireframe
 
 import android.content.Context
 import android.util.Log
+import com.WCL.launcher.core.render.RendererCompat
+import com.WCL.launcher.core.render.RendererDeviceCaps
 import com.WCLTeam.WonderCraftLauncher.game.WclRendererPlugins
 
 /**
@@ -16,6 +18,16 @@ data class WclRendererInfo(
     val maxMcVer: String = "",
     /** 来自已安装的渲染器插件应用。 */
     val fromPlugin: Boolean = false,
+)
+
+/** 所选渲染器与游戏版本或设备不匹配。[recommendedId] 为空表示没有可推荐的渲染器。 */
+data class WclRendererMismatch(
+    val chosenId: String,
+    val chosenName: String,
+    val gameVersion: String,
+    val reason: String,
+    val recommendedId: String?,
+    val recommendedName: String?,
 )
 
 object WclRendererCatalog {
@@ -60,6 +72,21 @@ object WclRendererCatalog {
         return info?.des?.ifEmpty { info.name }?.ifEmpty { info.id } ?: id?.trim()?.ifEmpty { "-" } ?: "-"
     }
 
+    /** 该版本单独指定的渲染器；未指定时为 null（跟随全局）。 */
+    fun versionRenderer(context: Context, versionId: String): String? =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("renderer.$versionId", null)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun setVersionRenderer(context: Context, versionId: String, rendererId: String?) {
+        val editor = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (rendererId.isNullOrBlank()) editor.remove("renderer.$versionId") else editor.putString("renderer.$versionId", rendererId)
+        editor.apply()
+    }
+
+    /** 该版本生效的“所选渲染器”：版本单独指定的优先，其次为全局选择。 */
+    fun selectedIdFor(context: Context, versionId: String?): String? =
+        versionId?.let { versionRenderer(context, it) } ?: selectedId(context)
+
     fun selectedId(context: Context): String? =
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -67,10 +94,49 @@ object WclRendererCatalog {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
+    /**
+     * 本次启动由用户在提示框中确认的渲染器，优先于一切自动选择。
+     * 仅在一次启动的组包期间有效，不写入设置。
+     */
+    @Volatile
+    var launchOverride: String? = null
+
+    /** 检查所选渲染器能否运行指定版本；未手动选择渲染器（自动）时不检查。 */
+    fun check(context: Context, versionId: String): WclRendererMismatch? {
+        val chosen = selectedIdFor(context, versionId) ?: return null
+        val info = find(chosen)
+        val gameVersion = WclInstallerBridge.gameVersionOf(versionId)
+        val verdict = RendererCompat.check(
+            rendererId = chosen,
+            gameVersion = gameVersion,
+            caps = deviceCaps(context),
+            pluginMinVersion = info?.minMcVer.orEmpty(),
+            pluginMaxVersion = info?.maxMcVer.orEmpty(),
+        )
+        if (verdict.ok) return null
+        val recommended = verdict.recommendedId?.takeIf { rid -> list().any { it.id == rid } }
+        return WclRendererMismatch(
+            chosenId = chosen,
+            chosenName = info?.name?.ifEmpty { chosen } ?: chosen,
+            gameVersion = gameVersion,
+            reason = verdict.reason,
+            recommendedId = recommended,
+            recommendedName = recommended?.let { RendererCompat.displayName(it) },
+        )
+    }
+
+    private fun deviceCaps(context: Context): RendererDeviceCaps {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val gles = am?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
+        val vulkan = context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+        return RendererDeviceCaps(gles3 = gles >= 0x30000, vulkan = vulkan)
+    }
+
     /** 启动时实际使用的渲染器：未选择时按游戏版本自动选择；所选渲染器不支持该版本时，同样改为自动选择。 */
-    fun effectiveId(context: Context, versionId: String?): String {
+    fun effectiveId(context: Context, versionId: String?, installedId: String? = null): String {
+        launchOverride?.let { return it }
         val auto = autoFor(versionId)
-        val chosen = selectedId(context) ?: return auto
+        val chosen = selectedIdFor(context, installedId) ?: return auto
         // GL4ES 与 MobileGlues 各自仅覆盖一段版本，选择不当会导致白屏或崩溃
         val pair = setOf("gl4es", "mobileglues")
         return if (chosen in pair && auto in pair) auto else chosen

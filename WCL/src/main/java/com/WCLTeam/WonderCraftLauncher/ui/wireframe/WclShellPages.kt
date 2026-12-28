@@ -232,6 +232,51 @@ object WclShellPages {
         body.addView(tools)
     }
 
+    private fun currentVersionName(host: Host): String =
+        runCatching { host.ctx.packageManager.getPackageInfo(host.ctx.packageName, 0).versionName }
+            .getOrNull().orEmpty().ifEmpty { "未知" }
+
+    @Volatile
+    private var checkingUpdate = false
+
+    /** 从 GitHub 检查更新；发现新版本时提示并可前往发布页下载，不会自动安装。 */
+    private fun checkForUpdate(host: Host) {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        val current = currentVersionName(host)
+        Toast.makeText(host.ctx, "正在检查更新…", Toast.LENGTH_SHORT).show()
+        host.uiScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    com.WCL.launcher.core.update.UpdateChecker.checkWithDefaultClient(current)
+                }
+            } finally {
+                checkingUpdate = false
+            }
+            when (result) {
+                is com.WCL.launcher.core.update.UpdateResult.Available -> {
+                    val r = result.release
+                    val notes = r.notes.trim().let { if (it.length > 600) it.take(600) + "…" else it }
+                    val message = buildString {
+                        append("当前版本：").append(current).append('\n')
+                        append("最新版本：").append(r.tag)
+                        if (r.prerelease) append("（测试版）")
+                        if (notes.isNotEmpty()) append("\n\n").append(notes)
+                    }
+                    host.confirm("发现新版本", message, "前往下载") {
+                        com.WCLTeam.WonderCraftLauncher.util.WclIntents.openLink(host.ctx, r.url.ifEmpty {
+                            "https://github.com/${com.WCL.launcher.core.update.UpdateChecker.DEFAULT_REPO}/releases"
+                        })
+                    }
+                }
+                is com.WCL.launcher.core.update.UpdateResult.UpToDate ->
+                    host.showAlert("检查更新", "当前已是最新版本（$current）。")
+                is com.WCL.launcher.core.update.UpdateResult.Failed ->
+                    host.showAlert("检查更新失败", result.message)
+            }
+        }
+    }
+
     private fun addAboutGroup(host: Host, body: LinearLayout) {
         val about = card(host)
         about.addView(
@@ -242,6 +287,10 @@ object WclShellPages {
                 setPadding(host.dp(4), host.dp(8), host.dp(4), host.dp(8))
             },
         )
+        addDivider(host, about)
+        addActionRow(host, about, "检查更新", "当前版本 ${currentVersionName(host)}，从 GitHub 获取最新版本") {
+            checkForUpdate(host)
+        }
         addDivider(host, about)
         addActionRow(host, about, "赞助开发者", "通过爱发电支持本项目的持续开发") {
             com.WCLTeam.WonderCraftLauncher.util.WclIntents.openLink(host.ctx, SPONSOR_URL)
@@ -358,10 +407,22 @@ object WclShellPages {
     /** 版本设置页要显示的版本；null 表示当前选中的版本。离开页面后清除。 */
     var versionSettingsId: String? = null
 
-    /** 版本设置整页：该版本自身的信息、加载器修改、内存、Mod 与删除。全局设置位于“设置”页。 */
+    enum class VersionCategory(val title: String) {
+        Overview("概览"),
+        Game("游戏"),
+        Modify("修改"),
+        Manage("管理"),
+    }
+
+    /** 版本设置页左栏当前选中的分类。 */
+    var versionCategory = VersionCategory.Overview
+
+    /**
+     * 版本设置整页（左右两栏）：左侧为分类，右侧为该版本的设置项。
+     * 版本独立的设置未填写时沿用“设置”页中的全局值。[body] 是整页的横向容器。
+     */
     fun fillVersionSettings(host: Host, body: LinearLayout) {
         body.removeAllViews()
-        body.addView(pageTitle(host, "版本设置"))
         host.uiScope.launch {
             val ctx = host.ctx
             val installed = withContext(Dispatchers.IO) {
@@ -371,10 +432,30 @@ object WclShellPages {
             val selected = withContext(Dispatchers.IO) { WclDirectLaunch.resolveInstalledVersionId(ctx) }
             val id = versionSettingsId?.takeIf { it in installed } ?: selected
             body.removeAllViews()
-            body.addView(pageTitle(host, "版本设置"))
+            val side = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(host.dp(10), host.dp(12), host.dp(8), host.dp(12))
+            }
+            val detail = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(host.dp(12), host.dp(12), host.dp(12), host.dp(4))
+            }
+            val detailScroll = ScrollView(ctx).apply { addView(detail) }
+            body.addView(
+                ScrollView(ctx).apply {
+                    setBackgroundResource(R.drawable.wcl_dl_sidebar_bg)
+                    isFillViewport = true
+                    addView(side)
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.34f),
+            )
+            body.addView(detailScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.66f))
             if (id.isNullOrEmpty()) {
-                body.addView(status(host, "暂无已安装的游戏版本。"))
-                body.addView(
+                side.addView(label(host, "版本设置", bold = true).apply {
+                    setPadding(host.dp(12), host.dp(12), host.dp(8), host.dp(12))
+                })
+                detail.addView(card(host).apply { addView(status(host, "暂无已安装的游戏版本。")) })
+                detail.addView(
                     Button(ctx).apply {
                         text = "前往下载"
                         setOnClickListener { host.openDownloadPage() }
@@ -384,74 +465,218 @@ object WclShellPages {
             }
             versionSettingsId = id
             val info = withContext(Dispatchers.IO) { WclLoaderUpgrade.describe(id) }
-            val refresh = { fillVersionSettings(host, body) }
+            val full = { fillVersionSettings(host, body) }
+            renderVersionSettings(host, side, detail, detailScroll, id, selected, info, full)
+            WclAnim.staggerIfArmed(detail)
+        }
+    }
 
-            // 概览
-            val head = card(host)
-            head.addView(label(host, id, bold = true))
-            val what = buildString {
-                append("Minecraft ").append(info.gameVersion ?: "未知")
-                append("  ·  ").append(info.kind.label)
-                if (info.loaderVersion != null) append(" ").append(info.loaderVersion)
-                if (id == selected) append("  ·  当前启动版本")
+    /** 同步重绘两栏，修改某一项后滚动位置保持不变。 */
+    private fun renderVersionSettings(
+        host: Host,
+        side: LinearLayout,
+        detail: LinearLayout,
+        scroll: ScrollView,
+        id: String,
+        selected: String?,
+        info: WclLoaderUpgrade.Description,
+        full: () -> Unit,
+    ) {
+        val redraw = { renderVersionSettings(host, side, detail, scroll, id, selected, info, full) }
+        side.removeAllViews()
+        side.addView(label(host, id, bold = true).apply {
+            setPadding(host.dp(12), host.dp(4), host.dp(8), host.dp(2))
+        })
+        side.addView(hint(host, "Minecraft ${info.gameVersion ?: "未知"}  ·  ${info.kind.label}").apply {
+            setPadding(host.dp(12), 0, host.dp(8), host.dp(10))
+        })
+        VersionCategory.entries.forEach { category ->
+            val on = category == versionCategory
+            side.addView(
+                label(host, category.title, bold = on).apply {
+                    if (on) setBackgroundResource(R.drawable.wcl_dl_cat_selected)
+                    setPadding(host.dp(12), host.dp(12), host.dp(8), host.dp(12))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        if (versionCategory == category) return@setOnClickListener
+                        versionCategory = category
+                        redraw()
+                        scroll.scrollTo(0, 0)
+                        WclAnim.stagger(detail)
+                    }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
+        }
+        detail.removeAllViews()
+        when (versionCategory) {
+            VersionCategory.Overview -> addVersionOverview(host, detail, id, selected, info, full)
+            VersionCategory.Game -> addVersionGame(host, detail, id, redraw)
+            VersionCategory.Modify -> addVersionModify(host, detail, id, info)
+            VersionCategory.Manage -> addVersionManage(host, detail, id, redraw)
+        }
+    }
+
+    private fun addVersionOverview(
+        host: Host,
+        column: LinearLayout,
+        id: String,
+        selected: String?,
+        info: WclLoaderUpgrade.Description,
+        full: () -> Unit,
+    ) {
+        val ctx = host.ctx
+        val card = card(host)
+        addInfoRow(host, card, "版本名称", id)
+        addInfoRow(host, card, "游戏版本", info.gameVersion ?: "未知")
+        addInfoRow(host, card, "加载器", buildString {
+            append(info.kind.label)
+            if (info.loaderVersion != null) append(" ").append(info.loaderVersion)
+        })
+        if (id == selected) {
+            addInfoRow(host, card, "状态", "当前启动版本", "点击“启动游戏”时使用该版本")
+        } else {
+            addRow(host, card, "设为当前版本", "选择", "点击“启动游戏”时使用该版本") {
+                host.rememberVersion(id)
+                host.refreshLaunchBar()
+                full()
             }
-            head.addView(hint(host, what))
-            if (id != selected) {
-                addRow(host, head, "设为当前版本", "选择", "点击“启动游戏”时使用该版本") {
-                    host.rememberVersion(id)
-                    host.refreshLaunchBar()
-                    refresh()
+        }
+        val dir = File(WclPaths.EXTERNAL_ROOT, ".minecraft/versions/$id")
+        addInfoRow(host, card, "版本目录", dir.path.removePrefix("/storage/emulated/0/"))
+        val sizeRow = addInfoRow(host, card, "占用空间", "计算中…")
+        host.uiScope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0L)
+            }
+            sizeRow.text = if (bytes >= 1048576) "%.1f MB".format(bytes / 1048576.0) else "%.0f KB".format(bytes / 1024.0)
+        }
+        WclModBridge.modsDir(ctx, id)?.let { modsDir ->
+            addRow(host, card, "Mod 管理", "打开", "查看和删除该版本已安装的 Mod") { host.openModManage(id, modsDir) }
+        }
+        addRow(host, card, "打开游戏目录", "打开", "在文件管理器中查看游戏文件") { openGameDir(host) }
+        column.addView(card)
+    }
+
+    private fun addVersionGame(host: Host, column: LinearLayout, id: String, redraw: () -> Unit) {
+        val ctx = host.ctx
+        val follow = "跟随全局"
+        column.addView(hint(host, "此处的设置仅对该版本生效；显示“$follow”的项使用“设置”页中的值。").apply {
+            setPadding(host.dp(4), 0, host.dp(4), host.dp(8))
+        })
+        val card = card(host)
+
+        val total = WclMemory.getTotalDeviceMemoryMb(ctx)
+        val memory = if (WclShellSettings.hasVersionMemory(ctx, id)) "${WclShellSettings.maxMemoryMb(ctx, id)} MB" else follow
+        addRow(host, card, "内存", memory, "设备内存约 ${total}MB，建议 ${WclMemory.findBestRamAllocationMb(ctx)}MB；留空则跟随全局") {
+            editMemory(host, "版本内存", id, total, redraw)
+        }
+
+        val javaValues = listOf("") + listOf("Auto") + WclJreSupport.BUNDLED_JRE_IDS
+        val javaLabels = listOf("$follow（${javaName(WclShellSettings.java(ctx))}）", "自动") +
+            WclJreSupport.BUNDLED_JRE_IDS.map { "Java ${it.removePrefix("jre")}" }
+        val ownJava = WclShellSettings.versionString(ctx, "java", id).orEmpty()
+        val javaIdx = javaValues.indexOf(ownJava).coerceAtLeast(0)
+        addRow(host, card, "Java 版本", if (ownJava.isEmpty()) follow else javaLabels[javaIdx], "通常选择自动；选择不当可能导致启动失败") {
+            host.showChoices("Java 版本", javaLabels, javaIdx) { pos ->
+                WclShellSettings.setVersionString(ctx, "java", id, javaValues[pos])
+                redraw()
+            }
+        }
+
+        val rendererItems = listOf<String?>(null) + WclRendererCatalog.list().map { it.id }
+        val rendererLabels = listOf("$follow（${WclRendererCatalog.label(WclRendererCatalog.selectedId(ctx)).takeIf { it != "-" } ?: "自动"}）") +
+            WclRendererCatalog.list().map { it.des.ifEmpty { it.name } }
+        val ownRenderer = WclRendererCatalog.versionRenderer(ctx, id)
+        val rendererIdx = rendererItems.indexOf(ownRenderer).coerceAtLeast(0)
+        addRow(host, card, "渲染器", if (ownRenderer == null) follow else WclRendererCatalog.label(ownRenderer), "启动时若与游戏版本不匹配会给出提示") {
+            host.showChoices("渲染器", rendererLabels, rendererIdx) { pos ->
+                WclRendererCatalog.setVersionRenderer(ctx, id, rendererItems[pos])
+                redraw()
+            }
+        }
+
+        val ownServer = WclShellSettings.versionString(ctx, "serverIp", id).orEmpty()
+        addRow(host, card, "自动进入服务器", ownServer.ifEmpty { follow }, "启动游戏后直接连接；留空则跟随全局") {
+            host.showInput("服务器地址", ownServer, "地址:端口，留空则跟随全局") { text ->
+                val address = text.trim()
+                if (address.isNotEmpty() && JoinServer.parse(address) == null) {
+                    host.showAlert("无法保存", "服务器地址格式不正确，应为“地址”或“地址:端口”")
+                } else {
+                    WclShellSettings.setVersionString(ctx, "serverIp", id, address)
+                    redraw()
                 }
             }
-            body.addView(head)
-
-            // 修改
-            body.addView(sectionHeader(host, "修改"))
-            val edit = card(host)
-            if (info.kind == WclLoaderUpgrade.Kind.Fabric && info.gameVersion != null) {
-                addRow(
-                    host, edit, "Fabric Loader", info.loaderVersion ?: "-",
-                    "升级或降级加载器。仅替换加载器文件和版本配置，Mod、存档和设置不受影响",
-                ) { chooseLoader(host, id, info) }
-            } else {
-                edit.addView(
-                    hint(
-                        host,
-                        when (info.kind) {
-                            WclLoaderUpgrade.Kind.Vanilla -> "原版没有可修改的加载器。如需使用 Fabric，请在“下载”页新安装一个版本。"
-                            WclLoaderUpgrade.Kind.Unknown -> "无法读取该版本的信息，因此无法修改。"
-                            else -> "目前仅支持修改 Fabric 版本的加载器，${info.kind.label} 版本请重新安装。"
-                        },
-                    ).apply { setPadding(host.dp(4), host.dp(8), host.dp(4), host.dp(8)) },
-                )
-            }
-            body.addView(edit)
-
-            // 游戏
-            body.addView(sectionHeader(host, "游戏"))
-            val game = card(host)
-            val total = WclMemory.getTotalDeviceMemoryMb(ctx)
-            val own = WclShellSettings.hasVersionMemory(ctx, id)
-            val memory = if (own) "${WclShellSettings.maxMemoryMb(ctx, id)} MB" else "跟随默认"
-            addRow(host, game, "内存", memory, "设备内存约 ${total}MB，建议 ${WclMemory.findBestRamAllocationMb(ctx)}MB；留空则沿用设置页中的默认值") {
-                editMemory(host, "版本内存", id, total, refresh)
-            }
-            val modsDir = WclModBridge.modsDir(ctx, id)
-            if (modsDir != null) {
-                addRow(host, game, "Mod 管理", "打开", "查看和删除该版本已安装的 Mod") { host.openModManage(id, modsDir) }
-            }
-            body.addView(game)
-
-            // 危险操作
-            val danger = card(host)
-            addActionRow(host, danger, "删除这个版本", "版本文件及其独立的 Mod 和存档都会被删除，且无法恢复") {
-                host.confirmDeleteVersion(id)
-            }
-            (danger.getChildAt(0) as? LinearLayout)?.getChildAt(0)?.let { (it as? TextView)?.setTextColor(0xFFC62828.toInt()) }
-            body.addView(sectionHeader(host, "危险操作"))
-            body.addView(danger)
-            WclAnim.staggerIfArmed(body)
         }
+
+        addVersionText(host, card, "JVM 参数", "javaArgs", id, "-XX:+UseG1GC", "追加在全局 JVM 参数之后", redraw)
+        addVersionText(host, card, "游戏参数", "minecraftArgs", id, "--demo", "追加在全局游戏参数之后", redraw)
+        column.addView(card)
+    }
+
+    private fun javaName(value: String): String =
+        if (value.equals("Auto", ignoreCase = true) || value.isBlank()) "自动" else "Java ${value.removePrefix("jre")}"
+
+    private fun addVersionText(
+        host: Host, parent: LinearLayout, title: String, key: String, id: String,
+        example: String, desc: String, redraw: () -> Unit,
+    ) {
+        val current = WclShellSettings.versionString(host.ctx, key, id).orEmpty()
+        val summary = current.replace('\n', ' ').let { if (it.length > 18) it.take(18) + "…" else it }
+        addRow(host, parent, title, summary.ifEmpty { "跟随全局" }, desc) {
+            host.showInput(title, current, example) {
+                WclShellSettings.setVersionString(host.ctx, key, id, it)
+                redraw()
+            }
+        }
+    }
+
+    private fun addVersionModify(host: Host, column: LinearLayout, id: String, info: WclLoaderUpgrade.Description) {
+        val card = card(host)
+        if (info.kind == WclLoaderUpgrade.Kind.Fabric && info.gameVersion != null) {
+            addRow(
+                host, card, "Fabric Loader", info.loaderVersion ?: "-",
+                "升级或降级加载器。仅替换加载器文件和版本配置，Mod、存档和设置不受影响",
+            ) { chooseLoader(host, id, info) }
+        } else {
+            card.addView(
+                hint(
+                    host,
+                    when (info.kind) {
+                        WclLoaderUpgrade.Kind.Vanilla -> "原版没有可修改的加载器。如需使用 Fabric，请在“下载”页新安装一个版本。"
+                        WclLoaderUpgrade.Kind.Unknown -> "无法读取该版本的信息，因此无法修改。"
+                        else -> "目前仅支持修改 Fabric 版本的加载器，${info.kind.label} 版本请重新安装。"
+                    },
+                ).apply { setPadding(host.dp(4), host.dp(8), host.dp(4), host.dp(8)) },
+            )
+        }
+        column.addView(card)
+    }
+
+    private fun addVersionManage(host: Host, column: LinearLayout, id: String, redraw: () -> Unit) {
+        val ctx = host.ctx
+        val reset = card(host)
+        val has = WclShellSettings.hasVersionOverrides(ctx, id)
+        addActionRow(
+            host, reset, "重置此版本的设置",
+            if (has) "清除内存、Java、渲染器、服务器和启动参数，恢复为跟随全局" else "该版本没有独立设置",
+        ) {
+            if (!has) return@addActionRow
+            host.confirm("重置设置", "将清除 $id 的全部独立设置，改为跟随“设置”页中的全局值。游戏文件不受影响。", "重置") {
+                WclShellSettings.clearVersionOverrides(ctx, id)
+                redraw()
+            }
+        }
+        column.addView(reset)
+
+        val danger = card(host)
+        addActionRow(host, danger, "删除这个版本", "版本文件及其独立的 Mod 和存档都会被删除，且无法恢复") {
+            host.confirmDeleteVersion(id)
+        }
+        (danger.getChildAt(0) as? LinearLayout)?.getChildAt(0)?.let { (it as? TextView)?.setTextColor(0xFFC62828.toInt()) }
+        column.addView(sectionHeader(host, "危险操作"))
+        column.addView(danger)
     }
 
     private fun chooseLoader(host: Host, versionId: String, info: WclLoaderUpgrade.Description) {
@@ -967,5 +1192,33 @@ object WclShellPages {
             },
         )
         parent.addView(row)
+    }
+
+    /** 只读信息行：无点击和箭头，返回右侧数值控件以便异步更新。 */
+    private fun addInfoRow(host: Host, parent: LinearLayout, title: String, value: String, desc: String? = null): TextView {
+        if (parent.childCount > 0) addDivider(host, parent)
+        val row = LinearLayout(host.ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(host.dp(4), host.dp(8), host.dp(4), host.dp(8))
+            minimumHeight = host.dp(44)
+        }
+        val texts = LinearLayout(host.ctx).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(label(host, title, bold = true))
+        if (desc != null) texts.addView(hint(host, desc))
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val valueView = TextView(host.ctx).apply {
+            text = value
+            textSize = 14f
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.END
+            maxWidth = host.dp(220)
+            setTextColor(0xFF333333.toInt())
+            setPadding(host.dp(8), 0, 0, 0)
+        }
+        row.addView(valueView)
+        parent.addView(row)
+        return valueView
     }
 }

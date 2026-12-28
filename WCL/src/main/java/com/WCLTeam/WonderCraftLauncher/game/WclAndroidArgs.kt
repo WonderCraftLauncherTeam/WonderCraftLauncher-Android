@@ -22,6 +22,8 @@ object WclAndroidArgs {
         val openGlLib: String,
         /** Apple 芯片上的安卓模拟器会错误报告支持 SVE 指令，Java 17+ 采信后会触发 SIGILL。 */
         val emulator: Boolean = false,
+        /** 游戏会创建 AWT 窗口时（远古版与 1.5.2 及更早版本），Caciocavallo 的 jar 列表；为空表示使用无头模式。 */
+        val cacioJars: List<File> = emptyList(),
     )
 
     private val LWJGL_VERSION = Regex("/org/lwjgl/lwjgl/(\\d+)\\.(\\d+)[^/]*/")
@@ -47,6 +49,21 @@ object WclAndroidArgs {
 
     fun usesLwjgl2(classpath: List<String>): Boolean =
         classpath.any { normalize(it).contains("/org/lwjgl/lwjgl/lwjgl/2.") }
+
+    /**
+     * 为创建 AWT 窗口的老版本提供 AWT 的软件实现（Caciocavallo）。
+     * 窗口内容不会显示；游戏画面仍由 LWJGL 兼容层输出到启动器的画面。
+     */
+    fun awtArgs(device: Device): List<String> = listOf(
+        "-Djava.awt.headless=false",
+        "-Dcacio.managed.screensize=${device.windowWidth}x${device.windowHeight}",
+        "-Dcacio.font.fontmanager=sun.awt.X11FontManager",
+        "-Dcacio.font.fontscaler=sun.font.FreetypeFontScaler",
+        "-Dswing.defaultlaf=javax.swing.plaf.metal.MetalLookAndFeel",
+        "-Dawt.toolkit=net.java.openjdk.cacio.ctc.CTCToolkit",
+        "-Djava.awt.graphicsenv=net.java.openjdk.cacio.ctc.CTCGraphicsEnvironment",
+        "-Xbootclasspath/a:" + device.cacioJars.joinToString(File.pathSeparator) { it.absolutePath },
+    )
 
     /** 移除 Mojang 的桌面 LWJGL，替换为 [jarDir] 中的安卓版。 */
     fun rewriteClasspath(classpath: List<String>, jarDir: File): List<String> {
@@ -110,6 +127,7 @@ object WclAndroidArgs {
             defaults += "-XX:+IgnoreUnrecognizedVMOptions"
             defaults += "-XX:UseSVE=0"
         }
+        if (device.cacioJars.isNotEmpty()) defaults += awtArgs(device)
         val jna = classpath.firstNotNullOfOrNull { JNA_VERSION.find(normalize(it))?.groupValues?.get(1) }
         if (jna != null) {
             val dir = File(device.jnaRoot, "$jna/natives/${device.abi}")

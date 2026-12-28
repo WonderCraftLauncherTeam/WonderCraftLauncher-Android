@@ -41,7 +41,6 @@ object WclGuide {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun maybeShow(activity: Activity) {
-        if (!WclBeta.isActivated(activity)) return
         if (WclFirstRun.isShowing(activity)) return
         if (!WclFirstRun.eulaAccepted(activity)) return
         val root = activity.findViewById<ViewGroup>(android.R.id.content)

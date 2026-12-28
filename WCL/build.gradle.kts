@@ -80,9 +80,6 @@ android {
         getByName("main") {
             jniLibs.srcDir(rootProject.file("third_party/jniLibs"))
             assets.srcDir(rootProject.file("third_party/jreAssets"))
-            // 非公开的内测激活实现；没有该目录时（公开版）仍可正常编译，只是不包含激活环节
-            val privateSrc = file("private/src/main/java")
-            if (privateSrc.exists()) java.srcDir(privateSrc)
         }
     }
 

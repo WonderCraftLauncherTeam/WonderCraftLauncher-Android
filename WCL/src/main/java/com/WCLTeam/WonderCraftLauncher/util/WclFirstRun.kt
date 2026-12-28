@@ -58,9 +58,8 @@ object WclFirstRun {
     fun isShowing(activity: Activity): Boolean =
         activity.findViewById<ViewGroup>(android.R.id.content).findViewWithTag<View>(OVERLAY_TAG) != null
 
-    /** 需要引导且激活页已通过时显示引导页；已在显示则刷新状态。可重复调用。 */
+    /** 需要引导时显示引导页；已在显示则刷新状态。可重复调用。 */
     fun maybeShow(activity: Activity) {
-        if (!WclBeta.isActivated(activity)) return
         val root = activity.findViewById<ViewGroup>(android.R.id.content)
         val existing = root.findViewWithTag<View>(OVERLAY_TAG)
         if (existing != null) {

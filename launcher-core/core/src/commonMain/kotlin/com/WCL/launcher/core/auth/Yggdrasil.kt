@@ -163,7 +163,7 @@ class Yggdrasil(private val http: HttpClient) {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw YggdrasilException("连接认证服务器失败：${e.message ?: e::class.simpleName}")
+            throw YggdrasilException(com.WCL.launcher.core.net.describeNetworkFailure("认证服务器", e))
         }
 
     private fun tokens(json: JsonObject?, clientToken: String): YggdrasilTokens {

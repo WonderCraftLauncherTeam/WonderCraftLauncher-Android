@@ -54,6 +54,19 @@ object WclJreSupport {
 
     fun binArchiveName(archName: String): String = "bin-${archAssetSuffix(archName)}.tar.xz"
 
+    /**
+     * 该游戏版本是否在启动时创建 AWT 窗口（Frame）。
+     * 远古版（Alpha、Beta、Classic 及 Indev/Infdev）与 1.0–1.5.2 的主类会创建 Frame，
+     * 需要 AWT 的软件实现才能启动；1.6 起的版本不使用 AWT 窗口。
+     */
+    fun usesAwtWindow(gameVersion: String): Boolean {
+        val id = gameVersion.trim().lowercase()
+        if (Regex("""^(rd|inf|in)-\d+""").containsMatchIn(id)) return true
+        if (Regex("""^[abc]\d+\.\d""").containsMatchIn(id)) return true
+        val v = parseMcVersion(id) ?: return false
+        return v.major == 1 && v.minor <= 5 && Regex("""^1\.\d+(\.\d+)?$""").matches(id)
+    }
+
     fun parseMcVersion(versionId: String): McVersion? {
         val raw = versionId.trim()
         if (raw.isEmpty()) return null

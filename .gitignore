@@ -52,6 +52,3 @@ qa/logs/**/*.mp4
 qa/logs/**/*.webm
 qa/logs/**/*.mov
 qa/logs/**/*.mkv
-
-# 不公开的内测激活实现
-WCL/private/

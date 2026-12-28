@@ -227,7 +227,7 @@ class WclGameActivity : AppCompatActivity(), TextureView.SurfaceTextureListener,
         executor.execute {
             try {
                 val javaPref = try {
-                    WclShellSettings.java(this)
+                    WclShellSettings.javaFor(this, packet.versionId)
                 } catch (_: Throwable) {
                     null
                 }

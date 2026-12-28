@@ -121,6 +121,47 @@ object WclShellSettings {
     private fun tokenize(raw: String): List<String> =
         raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
+    // ---- 每个版本独立的设置：未设置时沿用全局值 ----
+
+    private val VERSION_KEYS = listOf("java", "serverIp", "javaArgs", "minecraftArgs")
+
+    fun versionString(context: Context, key: String, versionId: String): String? =
+        prefs(context).getString("$key.$versionId", null)?.takeIf { it.isNotBlank() }
+
+    /** [value] 为空时删除该版本的独立设置，即恢复为跟随全局。 */
+    fun setVersionString(context: Context, key: String, versionId: String, value: String?) {
+        val editor = prefs(context).edit()
+        if (value.isNullOrBlank()) editor.remove("$key.$versionId") else editor.putString("$key.$versionId", value.trim())
+        editor.apply()
+    }
+
+    fun javaFor(context: Context, versionId: String?): String =
+        versionId?.let { versionString(context, "java", it) } ?: java(context)
+
+    fun serverIpFor(context: Context, versionId: String?): String =
+        versionId?.let { versionString(context, "serverIp", it) } ?: serverIp(context)
+
+    /** 全局参数在前，该版本的独立参数在后。 */
+    fun extraJvmArgsFor(context: Context, versionId: String?): List<String> =
+        extraJvmArgs(context) + tokenize(versionId?.let { versionString(context, "javaArgs", it) }.orEmpty())
+
+    fun extraGameArgsFor(context: Context, versionId: String?): List<String> =
+        extraGameArgs(context) + tokenize(versionId?.let { versionString(context, "minecraftArgs", it) }.orEmpty())
+
+    /** 该版本是否有任何独立设置（含内存与渲染器）。 */
+    fun hasVersionOverrides(context: Context, versionId: String): Boolean =
+        hasVersionMemory(context, versionId) ||
+            VERSION_KEYS.any { versionString(context, it, versionId) != null } ||
+            WclRendererCatalog.versionRenderer(context, versionId) != null
+
+    /** 清除该版本的全部独立设置，恢复为跟随全局。 */
+    fun clearVersionOverrides(context: Context, versionId: String) {
+        val editor = prefs(context).edit()
+        VERSION_KEYS.forEach { editor.remove("$it.$versionId") }
+        editor.remove(memoryKey(versionId)).remove(autoMemoryKey(versionId)).apply()
+        WclRendererCatalog.setVersionRenderer(context, versionId, null)
+    }
+
     private fun memoryKey(versionId: String?): String {
         val id = versionId?.trim().orEmpty()
         return if (id.isEmpty()) "maxMemoryMb" else "maxMemoryMb.$id"

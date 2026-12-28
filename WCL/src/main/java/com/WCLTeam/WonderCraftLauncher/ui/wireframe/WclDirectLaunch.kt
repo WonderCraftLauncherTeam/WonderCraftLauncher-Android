@@ -188,7 +188,7 @@ object WclDirectLaunch {
         WclInstalledVersions.listLaunchableIds(context)
 
     fun rendererDisplay(context: Context, versionId: String?): String {
-        val id = WclRendererCatalog.selectedId(context)
+        val id = WclRendererCatalog.selectedIdFor(context, versionId)
         return if (id.isNullOrEmpty()) "-" else WclRendererCatalog.label(id)
     }
 

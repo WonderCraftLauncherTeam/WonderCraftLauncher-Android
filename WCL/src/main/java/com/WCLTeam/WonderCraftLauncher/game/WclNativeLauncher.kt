@@ -338,7 +338,7 @@ object WclNativeLauncher {
         val args = WclAndroidArgs.adapt(
             WclLaunchArgs.rebase(plan, libraryPath),
             plan.classpath,
-            device(context, plan.rendererId),
+            device(context, plan.rendererId, awtCacioJars(context, plan)),
         ).toTypedArray()
         logArgs(bridge, args)
         bridge.setLdLibraryPath(libraryPath)
@@ -366,7 +366,17 @@ object WclNativeLauncher {
         }
     }
 
-    private fun device(context: Context, rendererId: String?) = WclAndroidArgs.Device(
+    /** 会创建 AWT 窗口的老版本所需的 Caciocavallo jar；其他版本返回空列表。 */
+    private fun awtCacioJars(context: Context, plan: LaunchPlan): List<File> {
+        val gameVersion = com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclInstallerBridge.gameVersionOf(plan.versionId)
+        if (!WclJreSupport.usesAwtWindow(gameVersion)) return emptyList()
+        val jars = WclRuntimePaths.cacio8Dir(context).listFiles { f -> f.isFile && f.name.endsWith(".jar") }
+            .orEmpty().sortedBy { it.name }
+        Log.i(TAG, "AWT 版本 $gameVersion：启用 Caciocavallo（${jars.size} 个 jar）")
+        return jars
+    }
+
+    private fun device(context: Context, rendererId: String?, cacioJars: List<File> = emptyList()) = WclAndroidArgs.Device(
         lwjglRoot = WclRuntimePaths.lwjglDir(context),
         jnaRoot = WclRuntimePaths.jnaDir(context),
         abi = DeviceArch.current().abi,
@@ -375,6 +385,7 @@ object WclNativeLauncher {
         windowHeight = CallbackBridge.windowHeight,
         osVersion = Build.VERSION.RELEASE,
         emulator = Build.HARDWARE == "ranchu",
+        cacioJars = cacioJars,
         openGlLib = when {
             WclRendererPlugins.isPluginId(rendererId) ->
                 WclRendererPlugins.find(context, rendererId)?.glPath?.takeIf { it.isNotEmpty() } ?: "libgl4es_114.so"

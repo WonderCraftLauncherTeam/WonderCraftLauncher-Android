@@ -87,8 +87,6 @@ Wonder Craft Launcher（简称 WCL）由 WonderCraftLauncher Team 开发，集�
 2. 安装后授予“所有文件访问”权限。
 3. 进入 **下载** 页安装一个游戏版本，回到 **启动** 页点击“启动游戏”。
 
-官方 Beta 安装包需要内测激活码；激活模块的实现不随本仓库公开，自行构建的安装包不受此限制。
-
 ## 版本号
 
 WCL 使用两条版本路线，由根目录 `version.properties` 的 `channel` 决定：

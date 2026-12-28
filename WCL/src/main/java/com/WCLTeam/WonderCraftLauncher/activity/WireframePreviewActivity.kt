@@ -14,6 +14,7 @@ import com.WCL.launcher.core.mods.ContentType
 import com.WCL.launcher.core.mods.ModSummary
 import com.WCL.launcher.core.mods.ModFile
 import com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclModBridge
+import com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclRendererMismatch
 import com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclModpackBridge
 import com.WCLTeam.WonderCraftLauncher.ui.wireframe.InstalledMod
 import kotlinx.coroutines.CancellationException
@@ -76,7 +77,6 @@ import com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclRendererCatalog
 import com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclRendererInfo
 import com.WCLTeam.WonderCraftLauncher.ui.wireframe.WclShellSettings
 import com.WCLTeam.WonderCraftLauncher.util.LegalAgreement
-import com.WCLTeam.WonderCraftLauncher.util.WclBeta
 import com.WCLTeam.WonderCraftLauncher.util.WclFirstRun
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -206,10 +206,9 @@ class WireframePreviewActivity : AppCompatActivity() {
         morePanel = moreBody
         versionSelectPanel = findViewById(R.id.wcl_version_select_panel)
         versionSelectBody = findViewById(R.id.wcl_version_select_body)
-        versionSettingsPanel = findViewById(R.id.wcl_version_settings_panel)
-        versionSettingsBody = findViewById(R.id.wcl_version_settings_body)
+        versionSettingsBody = findViewById(R.id.wcl_version_settings_panel)
+        versionSettingsPanel = versionSettingsBody
         applySavedLauncherTitle()
-        WclBeta.guard(this) { WclFirstRun.maybeShow(this) }
         WclFirstRun.maybeShow(this)
         com.WCLTeam.WonderCraftLauncher.util.WclGuide.maybeShow(this)
         btnLaunch = findViewById(R.id.wcl_btn_launch)
@@ -320,7 +319,6 @@ class WireframePreviewActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        WclBeta.guard(this) { WclFirstRun.maybeShow(this) }
         WclFirstRun.maybeShow(this)
         com.WCLTeam.WonderCraftLauncher.util.WclGuide.maybeShow(this)
         if (!::rendererList.isInitialized) return
@@ -1009,6 +1007,54 @@ class WireframePreviewActivity : AppCompatActivity() {
 
     private fun aboutDescription(): String = getString(R.string.about_desc, currentVersionName())
 
+    /** 以 [rendererId] 启动游戏；为空时按设置自动选择。该选择仅对本次启动有效。 */
+    private fun launchWithRenderer(ready: WclDirectLaunch.PrepareResult.Ready, rendererId: String?) {
+        try {
+            WclRendererCatalog.launchOverride = rendererId
+            WclDirectLaunch.launchPrepared(this, ready)
+        } catch (t: Throwable) {
+            Log.e(TAG, "launch assemble failed", t)
+            showLaunchMessage(
+                "启动失败",
+                "无法启动 ${ready.versionId}：${WclDirectLaunch.describeError(t, ready.versionId)}",
+            )
+        } finally {
+            WclRendererCatalog.launchOverride = null
+        }
+    }
+
+    /** 所选渲染器不适用于该版本时提示用户：可改用推荐的渲染器、仍然使用所选渲染器，或取消。 */
+    private fun promptRendererMismatch(
+        ready: WclDirectLaunch.PrepareResult.Ready,
+        mismatch: WclRendererMismatch,
+    ) {
+        val message = buildString {
+            append("游戏版本：").append(mismatch.gameVersion).append('\n')
+            append("当前渲染器：").append(mismatch.chosenName).append("\n\n")
+            append(mismatch.reason).append("\n\n")
+            if (mismatch.recommendedName != null) {
+                append("建议本次改用 ").append(mismatch.recommendedName).append("；该选择仅对本次启动有效，不会修改设置。")
+            } else {
+                append("没有可推荐的渲染器，可在“设置”中更换渲染器后重试。")
+            }
+        }
+        showSafeDialog {
+            setTitle("渲染器与游戏版本不匹配")
+            setMessage(message)
+            if (mismatch.recommendedId != null) {
+                setPositiveButton("改用推荐") { _, _ ->
+                    launchWithRenderer(ready, mismatch.recommendedId)
+                }
+                setNeutralButton("仍然使用所选") { _, _ ->
+                    launchWithRenderer(ready, mismatch.chosenId)
+                }
+            } else {
+                setPositiveButton("仍然启动") { _, _ -> launchWithRenderer(ready, mismatch.chosenId) }
+            }
+            setNegativeButton("取消", null)
+        }
+    }
+
     private fun startMinecraftFromHome() {
         if (launchInFlight) {
             Log.i(TAG, "launch already in flight — skip")
@@ -1049,7 +1095,12 @@ class WireframePreviewActivity : AppCompatActivity() {
                             TAG,
                             "launchPrepared version=${result.versionId} user=${result.username}",
                         )
-                        WclDirectLaunch.launchPrepared(this@WireframePreviewActivity, result)
+                        val mismatch = WclRendererCatalog.check(this@WireframePreviewActivity, result.versionId)
+                        if (mismatch == null) {
+                            launchWithRenderer(result, null)
+                        } else {
+                            promptRendererMismatch(result, mismatch)
+                        }
                     } catch (t: Throwable) {
                         Log.e(TAG, "launch assemble failed", t)
                         showLaunchMessage(

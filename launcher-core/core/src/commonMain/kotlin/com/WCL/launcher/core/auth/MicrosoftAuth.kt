@@ -234,7 +234,7 @@ class MicrosoftAuth(private val http: HttpClient, private val clientId: String) 
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw MicrosoftAuthException("连接微软服务失败：${e.message ?: e::class.simpleName}")
+            throw MicrosoftAuthException(com.WCL.launcher.core.net.describeNetworkFailure("微软服务", e))
         }
 
     private fun parse(text: String): JsonObject? =

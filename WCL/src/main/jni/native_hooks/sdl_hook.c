@@ -55,6 +55,12 @@ void SDL_DestroyWindow(SDL_Window *window);
 
 bool SDL_SetWindowSize(SDL_Window *window, int w, int h);
 
+bool SDL_PushEvent(void *event);
+
+uint32_t SDL_GetWindowID(SDL_Window *window);
+
+bool SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
+
 // egl_bridge.c（libpojavexec.so），SDL 路径下经 EGL 交换代理计帧
 void calculateFPS(void);
 
@@ -72,6 +78,9 @@ DECL_DLSYM(SDL_LoadFunction)
 DECL_DLSYM(SDL_CreateWindow)
 DECL_DLSYM(SDL_CreateWindowWithProperties)
 DECL_DLSYM(SDL_DestroyWindow)
+DECL_DLSYM(SDL_PushEvent)
+DECL_DLSYM(SDL_GetWindowID)
+DECL_DLSYM(SDL_GetWindowSize)
 
 typedef void *EGLDisplay;
 typedef void *EGLConfig;
@@ -386,6 +395,46 @@ static void forceEglProfileEs(void) {
     }
 }
 
+// --- 窗口尺寸通告 ---
+
+// 游戏（26.3 起）以创建窗口时请求的尺寸（默认 854x480）初始化其“屏幕尺寸”，
+// 此后仅在收到 SDL_EVENT_WINDOW_RESIZED 时更新；鼠标坐标按该尺寸换算为 GUI 坐标。
+// Android 上窗口尺寸在创建时已等于 Surface 尺寸，SDL 不会再发出该事件，
+// 导致游戏始终按请求尺寸换算，触点坐标整体偏移而落在界面之外（表现为无法触屏）。
+// 因此在窗口创建返回后，向事件队列补发一次携带真实尺寸的 RESIZED 事件。
+
+#define WCL_SDL_EVENT_WINDOW_RESIZED 0x206
+#define WCL_SDL_EVENT_SIZE 128
+
+static void announceWindowSize(SDL_Window *window) {
+    if (window == NULL) return;
+    void *lib = dlopen("libSDL3.so", RTLD_NOLOAD);
+    if (lib == NULL) return;
+    SET_DLSYM_PTR(lib, SDL_PushEvent);
+    SET_DLSYM_PTR(lib, SDL_GetWindowID);
+    SET_DLSYM_PTR(lib, SDL_GetWindowSize);
+    if (!SDL_PushEvent_p || !SDL_GetWindowID_p || !SDL_GetWindowSize_p) return;
+
+    int w = 0, h = 0;
+    if (!SDL_GetWindowSize_p(window, &w, &h) || w <= 0 || h <= 0) return;
+
+    // SDL_WindowEvent 布局：type(u32) reserved(u32) timestamp(u64) windowID(u32) data1(i32) data2(i32)
+    uint8_t event[WCL_SDL_EVENT_SIZE];
+    memset(event, 0, sizeof(event));
+    uint32_t type = WCL_SDL_EVENT_WINDOW_RESIZED;
+    uint32_t windowId = SDL_GetWindowID_p(window);
+    int32_t data1 = w, data2 = h;
+    memcpy(event + 0, &type, sizeof(type));
+    memcpy(event + 16, &windowId, sizeof(windowId));
+    memcpy(event + 20, &data1, sizeof(data1));
+    memcpy(event + 24, &data2, sizeof(data2));
+    if (!SDL_PushEvent_p(event)) {
+        LOG_TO_W("SDL_Hook: failed to announce window size %dx%d", w, h);
+    } else {
+        LOG_TO_I("SDL_Hook: announced window size %dx%d", w, h);
+    }
+}
+
 // --- Android 单窗口约束下的主窗口复用 ---
 
 // SDL Android 后端同一进程内只支持一个窗口，而 MC 26.3 ss9 起 RenderPearl 在设备
@@ -398,6 +447,7 @@ static void forceEglProfileEs(void) {
 static SDL_Window *reusePrimaryWindow(void) {
     ++sPrimaryWindowExtraRefs;
     LOG_TO_I("SDL_Hook: reusing primary window %p", sPrimaryWindow);
+    announceWindowSize(sPrimaryWindow);
     return sPrimaryWindow;
 }
 
@@ -406,8 +456,11 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
     if (sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindow_Func, SDL_CreateWindow_t, title, w,
                                          h, flags);
-    if (wnd != NULL) sPrimaryWindow = wnd;
     BYTEHOOK_POP_STACK();
+    if (wnd != NULL) {
+        sPrimaryWindow = wnd;
+        announceWindowSize(wnd);
+    }
     return wnd;
 }
 
@@ -416,8 +469,11 @@ static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
     if (sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindowWithProperties_Func,
                                          SDL_CreateWindowWithProperties_t, props);
-    if (wnd != NULL) sPrimaryWindow = wnd;
     BYTEHOOK_POP_STACK();
+    if (wnd != NULL) {
+        sPrimaryWindow = wnd;
+        announceWindowSize(wnd);
+    }
     return wnd;
 }
 
@@ -520,7 +576,10 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     forceEglProfileEs();
     if (sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
-    if (window != NULL) sPrimaryWindow = window;
+    if (window != NULL) {
+        sPrimaryWindow = window;
+        announceWindowSize(window);
+    }
     return window;
 }
 
@@ -528,7 +587,10 @@ static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
     forceEglProfileEs();
     if (sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindowWithProperties(props);
-    if (window != NULL) sPrimaryWindow = window;
+    if (window != NULL) {
+        sPrimaryWindow = window;
+        announceWindowSize(window);
+    }
     return window;
 }
 

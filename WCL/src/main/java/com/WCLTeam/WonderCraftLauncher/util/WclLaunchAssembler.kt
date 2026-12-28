@@ -72,21 +72,21 @@ object WclLaunchAssembler {
         val extraGame = if (!host.isNullOrBlank()) {
             JoinServer.args(host, port ?: JoinServer.DEFAULT_PORT)
         } else {
-            JoinServer.parse(WclShellSettings.serverIp(context))
+            JoinServer.parse(WclShellSettings.serverIpFor(context, versionId))
                 ?.let { JoinServer.args(it.first, it.second) }.orEmpty()
         }
-        val javaPref = WclShellSettings.java(context)
+        val javaPref = WclShellSettings.javaFor(context, versionId)
         val javaPath = javaPref.trim().takeIf { it.isNotEmpty() && !it.equals("Auto", ignoreCase = true) }
         return LaunchConfigExtras(
             javaPath = javaPath,
-            rendererId = WclRendererCatalog.effectiveId(context, versionId?.let(WclInstallerBridge::gameVersionOf)),
+            rendererId = WclRendererCatalog.effectiveId(context, versionId?.let(WclInstallerBridge::gameVersionOf), versionId),
             logDir = null,
             scaleFactor = WclShellSettings.scaleFactor(context),
             controller = WclShellSettings.controller(context),
             // 内存设置在前，用户自定义参数中的 -Xmx 可覆盖该设置
             extraJvmArgs = listOf("-Xmx${WclShellSettings.maxMemoryMb(context, versionId)}M") +
-                WclShellSettings.extraJvmArgs(context),
-            extraGameArgs = extraGame + WclShellSettings.extraGameArgs(context),
+                WclShellSettings.extraJvmArgsFor(context, versionId),
+            extraGameArgs = extraGame + WclShellSettings.extraGameArgsFor(context, versionId),
             kind = kind,
         )
     }
